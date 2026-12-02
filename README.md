@@ -2,7 +2,7 @@
 
 Build a multi-file proof on your own machine and send the exported declarations for independent checking. This pilot runs in its own repository, with no leaderboard publishing credentials. A staging pass certifies the exported theorem for the stated fraction and snapshot. It does not certify that a separate source ZIP reproduces those bytes.
 
-**[Submit an export](https://github.com/josusanmartin/riemann-proof-staging/issues/new?template=export.yml)** · [Staging replay runs](https://github.com/josusanmartin/riemann-proof-staging/actions/workflows/replay.yml)
+**[Staging on riemannzeta.fun](https://www.riemannzeta.fun/staging)** · **[Submit an export](https://github.com/josusanmartin/riemann-proof-staging/issues/new?template=export.yml)** · [Staging replay runs](https://github.com/josusanmartin/riemann-proof-staging/actions/workflows/replay.yml)
 
 ## What you need
 
