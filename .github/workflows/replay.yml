@@ -1,0 +1,65 @@
+name: Staging certificate replay
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Run controls or replay a reviewed release asset
+        type: choice
+        options: [controls, replay]
+        required: true
+      track:
+        type: choice
+        options: [critical-line, simple-zeros]
+        required: true
+      numerator:
+        default: '9'
+        type: string
+      denominator:
+        default: '10'
+        type: string
+      asset_url:
+        description: Public GitHub release asset (replay only)
+        type: string
+      sha256:
+        description: SHA-256 of the compressed export (replay only)
+        type: string
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      TRACK: ${{ inputs.track }}
+      NUM: ${{ inputs.numerator }}
+      DEN: ${{ inputs.denominator }}
+      ASSET_URL: ${{ inputs.asset_url }}
+      ASSET_SHA: ${{ inputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned board runtime
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          if ! command -v bwrap; then sudo apt-get update -qq && sudo apt-get install -y bubblewrap; fi
+          scripts/setup.sh
+          echo "WORK=$RUNNER_TEMP/work" >> "$GITHUB_ENV"
+      - name: Independently build the staging reference
+        run: |
+          python3 scripts/prepare.py "$TRACK" "$NUM" "$DEN" "$WORK"
+          scripts/spec.sh
+          scripts/reference.sh
+          sha256sum "$WORK/reference.ndjson"
+      - name: Test matcher and both kernels on positive and negative controls
+        if: inputs.mode == 'controls'
+        run: scripts/control.sh
+      - name: Retrieve the hash-pinned certificate
+        if: inputs.mode == 'replay'
+        run: python3 scripts/download.py
+      - name: Match official declarations and replay with nanoda and Lean
+        if: inputs.mode == 'replay'
+        run: |
+          scripts/check.sh "$WORK/reference.ndjson" "$WORK/submitted.ndjson.zst"
+          echo "Staging certificate verified for $TRACK at $NUM/$DEN. Compressed SHA-256 $ASSET_SHA" >> "$GITHUB_STEP_SUMMARY"

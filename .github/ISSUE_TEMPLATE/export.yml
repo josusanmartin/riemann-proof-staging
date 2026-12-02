@@ -1,0 +1,38 @@
+name: Submit a proof export for staging
+description: Public pilot intake. A maintainer starts the isolated replay.
+title: "[Export] "
+body:
+  - type: markdown
+    attributes:
+      value: "This submission is public. Share only material you are ready to publish. Use a separate submission for each track. If the file exceeds a pilot limit, submit sizes and timings first."
+  - type: dropdown
+    id: track
+    attributes:
+      label: Track
+      options: [Simple zeros, Distinct zeros on the critical line]
+    validations:
+      required: true
+  - type: input
+    id: fraction
+    attributes:
+      label: Exact score fraction (p/q)
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source repository and immutable commit
+    validations:
+      required: true
+  - type: textarea
+    id: certificate
+    attributes:
+      label: Export
+      description: Public GitHub release asset URL (.ndjson.zst), compressed SHA-256 and sizes before and after compression. If still building, say so.
+    validations:
+      required: true
+  - type: textarea
+    id: timings
+    attributes:
+      label: Measurements if available
+      description: Wall time, peak RAM, CPU model and threads per stage. List dependencies shared with your other track.
