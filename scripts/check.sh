@@ -14,6 +14,7 @@ cleanup() {
   sudo rm -rf -- "$scratch" "$support"
 }
 trap cleanup EXIT
+chmod 755 "$support"
 mkdir -p "$support"/{usr,dev,proc,etc,tmp,input,checker}
 for name in bin sbin lib lib64; do
   if [[ -L /$name ]]; then ln -s "$(readlink "/$name")" "$support/$name"; fi
