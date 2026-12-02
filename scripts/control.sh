@@ -24,8 +24,8 @@ echo 'import Init' > "$fixture/runtime/foundation/Main.lean"
 (cd "$fixture/runtime/foundation" && lean -o Main.olean Main.lean)
 cp Good.lean "$fixture/project/Solution/Candidate.lean"
 WORK="$fixture/project" "$fixture/scripts/export.sh"
-"$STAGE/scripts/check.sh" Good.ndjson "$fixture/project/solution.ndjson.zst"
+"$STAGE/scripts/check.sh" Good.ndjson "$fixture/project/solution.ndjson.zst" control
 for invalid in Wrong Unproved; do
-  if "$STAGE/scripts/check.sh" Good.ndjson "$invalid.ndjson.zst"; then exit 1; fi
+  if "$STAGE/scripts/check.sh" Good.ndjson "$invalid.ndjson.zst" control; then exit 1; fi
 done
 echo "Positive and both negative controls passed."
