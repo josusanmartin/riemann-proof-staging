@@ -27,6 +27,7 @@ For the other proof, use `critical-line` and a different work directory. Both tr
 ## Connect your project and export
 
 1. Open the generated `$WORK/Solution/Candidate.lean`. It contains the exact three theorem signatures for this track. Add imports of your project modules and replace the three `sorry` bodies with proofs from your project. If your project already declares these theorems at the root, use a wrapper that imports those declarations without redeclaring them. Keep the bound definitions from the generated `ChallengeDeps.CandidateSpec`.
+   For example, if the generated cumulative goal is already proved by a theorem in your project, its body can be `by exact MyProject.myCumulativeBound`. Replace that illustrative name with yours. If your theorem requires RH, use the supplied `riemannHypothesis` where the types match. The checker follows the theorem dependencies back through the export.
 2. Point Lean at the directories containing your built modules. Use the library roots, such as your project’s `.lake/build/lib/lean` and any additional compatible dependency roots. Do not include alternative copies of the board foundation. The helper compiles the wrapper against the RH interface, then links against the pinned proof of RH for export.
 3. Run:
 
@@ -34,6 +35,8 @@ For the other proof, use `critical-line` and a different work directory. Both tr
 export PROJECT_LEAN_PATH=/absolute/path/to/project/.lake/build/lib/lean
 scripts/export.sh
 ```
+
+If you need to build an additional adapter module against the generated definitions, `source scripts/env.sh` in Bash after setting `WORK` and `PROJECT_LEAN_PATH`. Use the toolchain and paths it exports.
 
 The result is `$WORK/solution.ndjson.zst` and a SHA-256. It contains the declarations and dependencies needed by the checker. Raw Lean source, a build log or a directory of compiled modules alone is insufficient. You can build your shared library once and produce a separate export per track.
 
