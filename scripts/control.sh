@@ -12,7 +12,19 @@ for mod in Good Wrong Unproved; do
   LEAN_PATH="$WORK:$CLEAN" leanexport "$mod" -- "${primitives[@]}" "${targets[@]}" > "$mod.ndjson"
   zstd -q "$mod.ndjson" -o "$mod.ndjson.zst"
 done
-"$STAGE/scripts/check.sh" Good.ndjson Good.ndjson.zst
+# Exercise the exact participant export helper with a tiny fixture foundation.
+fixture="$WORK/fixture"
+mkdir -p "$fixture"/{scripts,runtime/foundation,project/Solution,project/spec}
+cp "$STAGE"/scripts/{env,export}.sh "$fixture/scripts/"
+ln -s "$STAGE/lean" "$fixture/lean"
+ln -s "$STAGE/board" "$fixture/board"
+ln -s "$STAGE/runtime/deps" "$fixture/runtime/deps"
+ln -s "$STAGE/runtime/compat" "$fixture/runtime/compat"
+echo 'import Init' > "$fixture/runtime/foundation/Main.lean"
+(cd "$fixture/runtime/foundation" && lean -o Main.olean Main.lean)
+cp Good.lean "$fixture/project/Solution/Candidate.lean"
+WORK="$fixture/project" "$fixture/scripts/export.sh"
+"$STAGE/scripts/check.sh" Good.ndjson "$fixture/project/solution.ndjson.zst"
 for invalid in Wrong Unproved; do
   if "$STAGE/scripts/check.sh" Good.ndjson "$invalid.ndjson.zst"; then exit 1; fi
 done
