@@ -1,0 +1,83 @@
+name: Historical end-to-end export
+on:
+  workflow_dispatch:
+    inputs:
+      record:
+        required: true
+        type: choice
+        options: [critical-line-669-800, devine-simple-zeros-opening]
+permissions:
+  contents: read
+env:
+  RECORD: ${{ inputs.record }}
+jobs:
+  producer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 290
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - name: Install and prepare the historical statement
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          scripts/setup.sh
+          export WORK="$RUNNER_TEMP/work"
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          python3 scripts/archive-case.py "$RECORD" "$WORK"
+          scripts/spec.sh
+      - name: Compile and export original source in an isolated producer
+        id: pack
+        run: |
+          scripts/archive-producer.sh
+          cp "$WORK/solution.ndjson.zst" "$RUNNER_TEMP/$RECORD.ndjson.zst"
+          digest=$(sha256sum "$RUNNER_TEMP/$RECORD.ndjson.zst" | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          ls -lh "$RUNNER_TEMP/$RECORD.ndjson.zst"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: export
+          path: ${{ runner.temp }}/${{ inputs.record }}.ndjson.zst
+          compression-level: 0
+          retention-days: 2
+  publish-fixture:
+    needs: producer
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with: {name: export}
+      - name: Store the hash-checked public fixture in staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.producer.outputs.digest }}
+        run: |
+          echo "$SHA  $RECORD.ndjson.zst" | sha256sum -c -
+          gh release create "archive-$GITHUB_RUN_ID" "$RECORD.ndjson.zst" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Historical test – $RECORD" --notes "Public fixture compiled from the pinned board archive. Compressed SHA-256 $SHA."
+  referee:
+    needs: [producer, publish-fixture]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - name: Generate an independent historical reference on a fresh worker
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          scripts/setup.sh
+          export WORK="$RUNNER_TEMP/work"
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          python3 scripts/archive-case.py "$RECORD" "$WORK"
+          rm "$WORK/Solution/Candidate.lean"
+          scripts/spec.sh
+          scripts/reference.sh
+      - name: Download by hash and replay with the staging referee
+        env:
+          ASSET_SHA: ${{ needs.producer.outputs.digest }}
+        run: |
+          export ASSET_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/archive-$GITHUB_RUN_ID/$RECORD.ndjson.zst"
+          python3 scripts/download.py
+          scripts/check.sh "$WORK/reference.ndjson" "$WORK/submitted.ndjson.zst"
+          echo "Verified historical $RECORD. Export SHA-256 $ASSET_SHA." >> "$GITHUB_STEP_SUMMARY"
